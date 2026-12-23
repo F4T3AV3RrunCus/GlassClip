@@ -30,30 +30,44 @@ class EdgeHandleService : Service() {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, 1, note, type)
         RustBridge.open(this)
-        addHandle(Gravity.LEFT)
-        addHandle(Gravity.RIGHT)
     }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        running = true
+        removeHandles()
+        val choice = getSharedPreferences("handles", MODE_PRIVATE).getString("side", "right")
+        if (choice != "right") addHandle(Gravity.LEFT)
+        if (choice != "left") addHandle(Gravity.RIGHT)
+        return START_STICKY
+    }
+
+    private fun removeHandles() {
+        handles.forEach { wm.removeView(it) }
+        handles.clear()
+    }
+
+    companion object { var running = false }
 
     @SuppressLint("ClickableViewAccessibility", "RtlHardcoded")
     private fun addHandle(side: Int) {
         val d = resources.displayMetrics.density
         val prefs = getSharedPreferences("handles", MODE_PRIVATE)
         val screen = wm.currentWindowMetrics.bounds.height()
-        val height = (96 * d).toInt()
+        val height = (80 * d).toInt()
         val pill = GradientDrawable().apply { setColor(0x99FFFFFF.toInt()); cornerRadius = 8 * d }
         val view = View(this).apply {
-            background = InsetDrawable(pill, (7 * d).toInt(), 0, (7 * d).toInt(), 0)
+            background = InsetDrawable(pill, (6 * d).toInt(), 0, (6 * d).toInt(), 0)
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
                 v.systemGestureExclusionRects = listOf(Rect(0, 0, v.width, v.height))
             }
         }
         val lp = WindowManager.LayoutParams(
-            (20 * d).toInt(), height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            (16 * d).toInt(), height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or side
-            y = prefs.getInt("y$side", (screen * 0.28f).toInt())
+            y = prefs.getInt("y$side", (screen * 0.25f).toInt())
         }
         var startX = 0f
         var startY = 0f
@@ -93,7 +107,8 @@ class EdgeHandleService : Service() {
 
     override fun onDestroy() {
         panel.hide()
-        handles.forEach { wm.removeView(it) }
+        removeHandles()
+        running = false
         super.onDestroy()
     }
 }

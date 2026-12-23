@@ -14,7 +14,7 @@ object RustBridge {
     init { System.loadLibrary("glassclip_core") }
     external fun init(dbPath: String, keySecret: String): Boolean
     external fun addClip(content: String, kind: String = "text"): Boolean
-    external fun getClipsJson(limit: Long = 100): String
+    external fun getClipsJson(limit: Long = 1000): String
     external fun togglePin(id: Long): Boolean
     external fun deleteClip(id: Long): Boolean
     external fun clearUnpinned(): Boolean
@@ -36,7 +36,9 @@ object RustBridge {
     fun capture(context: Context) {
         val clip = context.getSystemService(ClipboardManager::class.java).primaryClip ?: return
         if (clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) return
-        val text = clip.getItemAt(0).text?.toString() ?: return
-        addClip(text)
+        for (n in clip.itemCount - 1 downTo 0) {
+            val text = runCatching { clip.getItemAt(n).coerceToText(context)?.toString() }.getOrNull()
+            if (!text.isNullOrBlank()) addClip(text)
+        }
     }
 }
