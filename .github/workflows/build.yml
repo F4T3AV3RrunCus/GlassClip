@@ -1,0 +1,40 @@
+name: Build GlassClip APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0 ndk;27.0.12077973"
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-linux-android }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - run: test -f gradle/wrapper/gradle-wrapper.jar || gradle wrapper --gradle-version 8.9
+      - run: cargo install cargo-ndk --locked
+      - run: test -f rust-core/Cargo.lock || cargo generate-lockfile --manifest-path rust-core/Cargo.toml
+      - name: Build Rust core (arm64-v8a)
+        working-directory: rust-core
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973"
+          cargo ndk -t arm64-v8a -P 31 -o ../app/src/main/jniLibs build --release
+      - run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glassclip-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files-to-commit
+          path: |
+            gradlew
+            gradlew.bat
+            gradle/wrapper/
+            rust-core/Cargo.lock

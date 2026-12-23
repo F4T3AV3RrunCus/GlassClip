@@ -1,0 +1,5 @@
+.gradle/
+build/
+rust-core/target/
+app/src/main/jniLibs/
+local.properties
